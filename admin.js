@@ -329,13 +329,18 @@ if ($('lowThreshold')) {
 function drawDemoQr() {
   const canvas = $('qrCanvas');
   if (!canvas) return;
+  const ctx = canvas.getContext('2d');
   const url = `${window.location.origin}/s/urban-threads`;
   if ($('storeUrlDisplay')) $('storeUrlDisplay').textContent = url;
-  if (window.QRCode && typeof window.QRCode.toCanvas === 'function') {
-    window.QRCode.toCanvas(canvas, url, { width: 180, margin: 2, color: { dark: '#111214', light: '#ffffff' } }, err => {
-      if (err) console.error(err);
-    });
-  }
+
+  const qrImg = new Image();
+  qrImg.crossOrigin = 'anonymous';
+  qrImg.onload = () => {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(qrImg, 0, 0, canvas.width, canvas.height);
+  };
+  qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=8&data=${encodeURIComponent(url)}`;
 }
 
 if ($('downloadQrBtn')) {
