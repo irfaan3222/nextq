@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#FAF9F7">
+  <title>Urban Threads — Inventory Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+  <form class="login hidden" id="loginForm">
+    <div class="login-brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 10V7a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H7a2 2 0 0 1-2-2v-3"/>
+          <path d="M10 10.5c0 2 1.8 3.5 4 3.5s4-1.5 4-3.5M14 14v5"/>
+        </svg>
+      </span>
+      <div><b>Urban Threads</b><small>MANJERI</small></div>
+    </div>
+    <h1>Staff sign in</h1>
+    <p class="login-sub">Access your store inventory, sales, and settings.</p>
+    <label>Username<input name="username" autocomplete="username" placeholder="Enter your username" required></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required></label>
+    <button class="primary-btn full" type="submit">Sign in</button>
+    <p class="form-error" id="loginError" role="alert"></p>
+  </form>
+
+  <div id="app" class="shell hidden">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="/" title="Open customer store">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 10V7a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H7a2 2 0 0 1-2-2v-3"/>
+            <path d="M10 11v4a4 4 0 0 0 8 0v-4"/>
+          </svg>
+        </span>
+        <span class="brand-text"><b>Urban</b><b>Threads</b></span>
+      </a>
+
+      <nav id="nav" class="side-nav" aria-label="Main navigation"></nav>
+
+      <div class="side-spacer"></div>
+
+      <nav id="navBottom" class="side-nav side-nav-bottom" aria-label="Settings"></nav>
+
+      <a class="store-card" href="/" target="_blank" rel="noopener">
+        <div class="store-card-bg" aria-hidden="true"></div>
+        <div class="store-card-body">
+          <b>Urban Threads</b>
+          <small id="roleLabel">Manjeri Storefront</small>
+          <span class="store-card-arrow" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </span>
+        </div>
+      </a>
+    </aside>
+
+    <div class="sidebar-scrim hidden" id="sidebarScrim"></div>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="icon-btn mobile-menu-btn" id="mobileMenuBtn" aria-label="Open menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <label class="global-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="globalSearch" type="search" placeholder="Search products, SKU, or categories...">
+            <kbd>⌘ K</kbd>
+          </label>
+        </div>
+
+        <div class="topbar-right">
+          <button type="button" class="icon-btn notif-btn" id="notifBtn" aria-label="Low stock alerts" title="Low stock alerts">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            <span class="notif-dot hidden" id="notifDot"></span>
+          </button>
+
+          <div class="profile-wrap">
+            <button type="button" class="profile-btn" id="profileBtn" aria-expanded="false" aria-haspopup="menu">
+              <span class="avatar" id="avatarInitials">UT</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="profile-menu hidden" id="profileMenu" role="menu">
+              <div class="profile-meta"><b id="whoami">Urban Threads</b><small id="whoamiRole">Admin</small></div>
+              <button type="button" role="menuitem" id="menuAccount">My password</button>
+              <a role="menuitem" href="/" target="_blank" rel="noopener">View customer store</a>
+              <button type="button" role="menuitem" class="danger" id="logoutBtn">Sign out</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="main-area">
+        <div class="page-head">
+          <div>
+            <p class="greeting" id="pageGreeting">Good morning,</p>
+            <h1 id="viewTitle">Inventory Overview</h1>
+            <p class="subtitle" id="viewSubtitle">Manage your products, stock, and inventory across all stores.</p>
+          </div>
+          <div class="page-actions" id="viewActions"></div>
+        </div>
+        <div id="view"></div>
+      </main>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modal">
+    <div class="editor" role="dialog" aria-modal="true">
+      <button type="button" class="close" id="closeModal" aria-label="Close">×</button>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="adminToast" role="status"></div>
+  <script src="/admin.js"></script>
+</body>
+</html>

@@ -1,56 +1,79 @@
-CREATE TABLE IF NOT EXISTS stores (
+-- Money is stored in paise (1 rupee = 100) so totals never drift.
+CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  slug TEXT UNIQUE NOT NULL,
+  username TEXT UNIQUE NOT NULL,
   name TEXT NOT NULL,
-  location TEXT DEFAULT '',
-  low_stock_threshold INTEGER DEFAULT 5,
-  is_active INTEGER DEFAULT 1
+  role TEXT NOT NULL CHECK (role IN ('admin','employee')),
+  pass_hash TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1
 );
-
+CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS login_attempts (username TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS products (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  store_id INTEGER NOT NULL,
+  sku TEXT UNIQUE NOT NULL,
   name TEXT NOT NULL,
-  category_name TEXT NOT NULL,
-  selling_price REAL NOT NULL,
-  description TEXT DEFAULT '',
-  color TEXT DEFAULT 'Black',
-  image_url TEXT DEFAULT '',
-  is_active INTEGER DEFAULT 1,
-  popular INTEGER DEFAULT 0,
-  FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE
+  category TEXT NOT NULL,
+  price INTEGER NOT NULL CHECK (price >= 0),
+  cost INTEGER NOT NULL DEFAULT 0 CHECK (cost >= 0),
+  color TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  image TEXT NOT NULL DEFAULT '',
+  popular INTEGER NOT NULL DEFAULT 999,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_day TEXT NOT NULL
 );
-
-CREATE TABLE IF NOT EXISTS inventory (
+CREATE TABLE IF NOT EXISTS stock (
+  product_id INTEGER NOT NULL, size TEXT NOT NULL,
+  qty INTEGER NOT NULL DEFAULT 0 CHECK (qty >= 0),
+  PRIMARY KEY (product_id, size)
+);
+CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, mime TEXT NOT NULL, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS movements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL, size TEXT NOT NULL,
+  change INTEGER NOT NULL, reason TEXT NOT NULL, user TEXT NOT NULL,
+  at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+CREATE TABLE IF NOT EXISTS likes (
+  product_id INTEGER NOT NULL, visitor TEXT NOT NULL, size TEXT NOT NULL DEFAULT '', day TEXT NOT NULL,
+  PRIMARY KEY (product_id, visitor)
+);
+CREATE TABLE IF NOT EXISTS sales (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  product_id INTEGER NOT NULL,
-  size TEXT NOT NULL,
-  quantity INTEGER NOT NULL DEFAULT 0 CHECK (quantity >= 0),
-  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
-  UNIQUE (product_id, size)
+  source TEXT NOT NULL, ref TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('sale','return')),
+  day TEXT NOT NULL, payment TEXT NOT NULL DEFAULT '', user TEXT NOT NULL,
+  fingerprint TEXT NOT NULL DEFAULT '',
+  at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  UNIQUE (source, ref)
 );
-
-CREATE TABLE IF NOT EXISTS stock_movements (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  inventory_id INTEGER NOT NULL,
-  previous_quantity INTEGER NOT NULL,
-  new_quantity INTEGER NOT NULL,
-  quantity_change INTEGER NOT NULL,
-  reason TEXT DEFAULT 'Manual adjustment',
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (inventory_id) REFERENCES inventory(id) ON DELETE CASCADE
+CREATE TABLE IF NOT EXISTS sale_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, sale_id INTEGER NOT NULL,
+  product_id INTEGER NOT NULL, size TEXT NOT NULL, qty INTEGER NOT NULL,
+  stock_applied INTEGER NOT NULL,
+  gross INTEGER NOT NULL, tax INTEGER NOT NULL, discount INTEGER NOT NULL DEFAULT 0, cost INTEGER NOT NULL
 );
-
-INSERT OR IGNORE INTO stores (id, slug, name, location) VALUES (1, 'urban-threads', 'Urban Threads', 'Manjeri');
-
-INSERT OR IGNORE INTO products (id, store_id, name, category_name, selling_price, color, image_url, is_active, popular) VALUES
-  (1, 1, 'Stripe Oxford Shirt', 'Shirts', 1899, 'Beige/Charcoal', '/assets/products/shirt-stripe-oxford.jpg', 1, 1),
-  (2, 1, 'Utility Overshirt', 'Shirts', 2199, 'Dark Brown', '/assets/products/shirt-utility-overshirt.jpg', 1, 2),
-  (3, 1, 'Baggy Denim Pants', 'Pants', 2299, 'Light Wash', '/assets/products/pants-baggy-denim.jpg', 1, 3),
-  (4, 1, 'Cargo Pants', 'Pants', 2199, 'Charcoal', '/assets/products/pants-cargo.jpg', 1, 4);
-
-INSERT OR IGNORE INTO inventory (product_id, size, quantity) VALUES
-  (1, 'S', 4), (1, 'M', 6), (1, 'L', 2), (1, 'XL', 0), (1, 'XXL', 3), (1, 'XXXL', 0),
-  (2, 'S', 3), (2, 'M', 5), (2, 'L', 4), (2, 'XL', 5), (2, 'XXL', 2), (2, 'XXXL', 1),
-  (3, 'S', 2), (3, 'M', 4), (3, 'L', 6), (3, 'XL', 3), (3, 'XXL', 1), (3, 'XXXL', 0),
-  (4, 'S', 0), (4, 'M', 5), (4, 'L', 7), (4, 'XL', 4), (4, 'XXL', 2), (4, 'XXXL', 2);
+CREATE TABLE IF NOT EXISTS unmatched (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, ref TEXT NOT NULL, line INTEGER NOT NULL,
+  code TEXT NOT NULL, qty INTEGER NOT NULL, price INTEGER NOT NULL, day TEXT NOT NULL,
+  kind TEXT NOT NULL, inclusive INTEGER NOT NULL DEFAULT 1,
+  UNIQUE (source, ref, line)
+);
+CREATE TABLE IF NOT EXISTS sku_map (code TEXT PRIMARY KEY, product_id INTEGER NOT NULL, size TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS purchases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, supplier TEXT NOT NULL,
+  invoice TEXT NOT NULL DEFAULT '', total INTEGER NOT NULL, user TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS purchase_items (
+  purchase_id INTEGER NOT NULL, product_id INTEGER NOT NULL, size TEXT NOT NULL,
+  qty INTEGER NOT NULL, unit_cost INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS expenses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, category TEXT NOT NULL,
+  amount INTEGER NOT NULL CHECK (amount > 0), note TEXT NOT NULL DEFAULT '', user TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sales_day ON sales(day);
+CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id);
+CREATE INDEX IF NOT EXISTS idx_likes_product ON likes(product_id);

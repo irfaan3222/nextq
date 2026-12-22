@@ -1,0 +1,14 @@
+{
+  "name": "urban-threads-smart-qr",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup.mjs --local",
+    "setup:sample": "node scripts/setup.mjs --local --sample",
+    "dev": "wrangler pages dev",
+    "setup:live": "node scripts/setup.mjs --remote",
+    "deploy": "wrangler pages deploy",
+    "test": "node scripts/test.mjs"
+  },
+  "devDependencies": { "wrangler": "^4.0.0" }
+}

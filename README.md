@@ -1,40 +1,79 @@
-# Urban Threads — Manjeri demo storefront
+# Urban Threads — Manjeri
 
-A responsive, static front-end prototype based on the four supplied UI references.
+Customer storefront, admin and employee logins, and billing-software sync.
+Runs on Cloudflare Pages (`public/`, `functions/`) with a D1 database.
 
-## Run locally
+## Try it on your computer
 
-The site uses plain HTML, CSS and JavaScript. For a local server, open a terminal in this folder and run:
+Needs Node.js 20 or newer.
 
 ```bash
-python3 -m http.server 8080
+npm install
+npm run setup:sample   # prints the admin and staff passwords - save them
+npm run dev
 ```
 
-Then visit http://localhost:8080.
+Store: http://localhost:8788 · Staff sign in: http://localhost:8788/admin
 
-You can also open `index.html` directly, although a local server is recommended.
+`setup:sample` adds made-up sales, likes, expenses and cost prices for the demo.
+Use `npm run setup` for an empty shop. To start over, delete the `.wrangler` folder.
 
-## Shopkeeper admin dashboard
+## Put it online
 
-Open `admin.html` to manage the demo store. Shopkeepers can add products, edit product details and enter exact stock quantities for S, M, L, XL, XXL and XXXL. The dashboard shows total units, low-stock variants and sold-out variants. Stock is saved in the browser using localStorage and the customer storefront reads the same inventory. When a size quantity reaches zero, that product is automatically hidden from customers browsing that size.
+```bash
+npx wrangler login
+# Only if this database already holds the old 4-product demo (deletes it):
+npx wrangler d1 execute urban-threads-db --remote --file=d1/reset-old-demo.sql
+npm run setup:live     # prints the live passwords - save them
+npm run deploy
+```
 
-**Demo admin URL:** `http://localhost:8080/admin.html`
+If the previous version was deployed, it published the whole project folder, including
+`backend/db.sqlite3`, and its stock update API had no login. Deploying this version fixes both.
+Change any password that was used in that database.
 
-This local demo has no authentication or server-side database. Do not expose the admin page publicly until it is connected to Django authentication and tenant/store permissions.
+After the first sign-in, check **Staff & settings** (GST, discount limit) and enter cost prices.
 
-## Demo behaviour
+## Who can do what
 
-- First visit asks the customer to choose S, M, L, XL, XXL or XXXL.
-- The selected size is remembered for the current browser session.
-- Shirts, Pants and All Collections navigation filters the demo catalogue.
-- Products only appear if demo stock exists in the selected size.
-- Search, sorting, favourites, product details and a demo bag are interactive.
-- Layout adapts to desktop, tablet and mobile screens.
+| | Employee | Admin |
+|---|---|---|
+| Add and edit products, photos, price, stock | yes | yes |
+| Counter sales and returns | yes (discount limit) | yes |
+| Cost price, purchases, expenses, profit and loss | no | yes |
+| Most demanded, reorder, dead stock | no | yes |
+| Delete products, cancel bills, staff accounts, billing sync | no | yes |
 
-## Important before production
+## Billing software
 
-The product catalogue starts with demo data in `catalog-data.js`. The admin dashboard and storefront share browser localStorage for this prototype. Replace this local storage with API responses and stock-update endpoints from your Django backend for production. The selected size is currently stored in `sessionStorage`; for production, resolve the shop from its QR URL and fetch live inventory per shop/branch. The Unsplash product photographs require an internet connection and are illustrative placeholders, not actual retailer inventory photos.
+A sale in your billing software reduces stock and appears in the reports. The sync is one way:
+nothing is written back into the billing software. Bill each sale in one place only.
 
-## Suggested deployment
+Name billing items `SKU-SIZE` (for example `UT-SH01-L`) or `Product name - L`.
+Other codes wait under **Billing sync** until the admin matches them once.
 
-Upload this folder to a static web host or serve it behind Nginx. For a Django integration, keep this UI as the customer-facing frontend and connect the product listing to versioned public storefront APIs.
+- **TallyPrime:** `integrations/tally_sync.py` (steps at the top of the file). Keep it running while billing.
+  It assumes item amounts exclude GST. Bills *deleted* in Tally are not detected: cancel them instead.
+- **Zoho Books:** webhook to `/api/integrations/zoho` with an `X-API-Key` header.
+- **Anything else:** `POST /api/integrations/sales`, or CSV upload. Examples are on the Billing sync page.
+
+The Tally and Zoho connections have been tested with stand-in data only. Before relying on them,
+make one real test bill of each kind (sale, return, cancel) and compare the stock.
+
+## Numbers
+
+- Profit = sales − GST − cost of pieces sold − expenses. It is an estimate, not a GST return.
+- GST is 5% up to ₹2,500 per piece and 18% above; turn it off in settings if the shop does not separate it.
+- Purchases add stock and average the cost price; they count as cost only when the pieces sell.
+
+## Tests
+
+On a fresh `npm run setup` database, with `npm run dev` running:
+`ADMIN_PASSWORD=... STAFF_PASSWORD=... npm test`
+
+## Notes
+
+- Product photos were cut from the design screenshots, so they are small. Replace them with
+  real photos through **Products & stock → Edit**.
+- The `backend/` folder is the earlier Django version. It was not updated and is not used.
+- A customer "like" is counted once per phone. No customer details are collected.
