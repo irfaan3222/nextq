@@ -44,10 +44,10 @@ CREATE TABLE IF NOT EXISTS stock_movements (
 INSERT OR IGNORE INTO stores (id, slug, name, location) VALUES (1, 'urban-threads', 'Urban Threads', 'Manjeri');
 
 INSERT OR IGNORE INTO products (id, store_id, name, category_name, selling_price, color, image_url, is_active, popular) VALUES
-  (1, 1, 'Stripe Oxford Shirt', 'Shirts', 1899, 'Black', 'photo-1598033129183-c4f50c736f10', 1, 1),
-  (2, 1, 'Utility Overshirt', 'Shirts', 2199, 'Olive', 'photo-1596755094514-f87e34085b2c', 1, 2),
-  (3, 1, 'Baggy Denim Pants', 'Pants', 2299, 'Indigo', 'photo-1542272604-787c3835535d', 1, 3),
-  (4, 1, 'Cargo Pants', 'Pants', 2199, 'Charcoal', 'photo-1624378439575-d8705ad7ae80', 1, 4);
+  (1, 1, 'Stripe Oxford Shirt', 'Shirts', 1899, 'Beige/Charcoal', '/assets/products/shirt-stripe-oxford.jpg', 1, 1),
+  (2, 1, 'Utility Overshirt', 'Shirts', 2199, 'Dark Brown', '/assets/products/shirt-utility-overshirt.jpg', 1, 2),
+  (3, 1, 'Baggy Denim Pants', 'Pants', 2299, 'Light Wash', '/assets/products/pants-baggy-denim.jpg', 1, 3),
+  (4, 1, 'Cargo Pants', 'Pants', 2199, 'Charcoal', '/assets/products/pants-cargo.jpg', 1, 4);
 
 INSERT OR IGNORE INTO inventory (product_id, size, quantity) VALUES
   (1, 'S', 4), (1, 'M', 6), (1, 'L', 2), (1, 'XL', 0), (1, 'XXL', 3), (1, 'XXXL', 0),
