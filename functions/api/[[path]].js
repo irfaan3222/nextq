@@ -92,7 +92,8 @@ async function route(context) {
   let body = {};
   if (method === 'POST' || method === 'PATCH' || method === 'PUT') {
     const raw = await request.text();
-    if (raw.length > 800000) fail(413, 'Upload is too large.');
+    const limit = head === 'images' ? 5000000 : 800000;
+    if (raw.length > limit) fail(413, 'Upload is too large.');
     try { body = raw ? JSON.parse(raw) : {}; } catch { fail(400, 'Body must be JSON.'); }
     if (!body || typeof body !== 'object') fail(400, 'Body must be JSON.');
   }

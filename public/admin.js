@@ -849,11 +849,25 @@ function parseCsv(s) {
 
 async function uploadPhoto(file) {
   const img = await createImageBitmap(file);
-  const scale = Math.min(1, 900 / Math.max(img.width, img.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return (await api('images', 'POST', { dataUrl: c.toDataURL('image/webp', 0.85) })).url;
+  const encode = (maxDim, mime, quality, bg) => {
+    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * scale));
+    c.height = Math.max(1, Math.round(img.height * scale));
+    const ctx = c.getContext('2d');
+    if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, c.width, c.height); }
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL(mime, quality);
+  };
+  let dataUrl = encode(900, 'image/webp', 0.82);
+  // Some browsers fall back to huge PNGs for webp; re-encode as compact JPEG if still large.
+  if (dataUrl.length > 500000) {
+    for (const [dim, q] of [[900, 0.82], [900, 0.7], [760, 0.65], [640, 0.58]]) {
+      dataUrl = encode(dim, 'image/jpeg', q, '#ffffff');
+      if (dataUrl.length <= 500000) break;
+    }
+  }
+  return (await api('images', 'POST', { dataUrl })).url;
 }
 
 function editor(p) {
