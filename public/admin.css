@@ -714,3 +714,21 @@ tbody tr:hover td.sticky-actions { background: #FCFBFA; }
 .form-actions.modal-footer { justify-content: space-between; align-items: center; }
 .modal-del-btn { height: 40px; padding: 0 14px; font-size: 13px; }
 .date-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); font-weight: 500; }
+
+/* Most Demanded like counts and ranking */
+.rank-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 30px; height: 24px; padding: 0 7px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; background: var(--surface-soft);
+  color: var(--ink-soft); border: 1px solid var(--border); font-variant-numeric: tabular-nums;
+}
+.rank-badge.top { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-light); }
+.like-cell { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 78px; }
+.like-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: 999px;
+  background: var(--danger-bg); color: var(--danger);
+  font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.like-bar { width: 72px; height: 4px; border-radius: 99px; background: var(--surface-soft); overflow: hidden; }
+.like-bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }

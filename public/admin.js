@@ -457,6 +457,59 @@ function bindProductsBlock(products, rerender) {
 
 /* ---------------- views ---------------- */
 
+function renderDemandBlock(demand, { limit = 10, compact = false } = {}) {
+  const rows = (demand || []).slice(0, limit);
+  const maxLikes = Math.max(1, ...rows.map((p) => Number(p.likes || 0)));
+  const totalLikes = (demand || []).reduce((sum, p) => sum + Number(p.likes || 0), 0);
+  const head = compact
+    ? `<div class="panel-toolbar" style="margin-bottom:12px">
+        <div><h2>Most Demanded</h2><p>${totalLikes} total like${totalLikes === 1 ? '' : 's'} across ${(demand || []).length} product${(demand || []).length === 1 ? '' : 's'} · updates live</p></div>
+        <button type="button" class="secondary-btn" id="viewAllDemand" style="height:34px;font-size:12px">View all</button>
+      </div>`
+    : `<div class="panel-toolbar" style="margin-bottom:12px">
+        <div><h2>Ranked by customer likes</h2><p>${totalLikes} total like${totalLikes === 1 ? '' : 's'} across ${(demand || []).length} product${(demand || []).length === 1 ? '' : 's'} · highest count first · updates live</p></div>
+      </div>`;
+
+  const body = table(
+    compact
+      ? ['Rank', 'Product', '#Likes', 'Liked sizes', '#In stock', 'Status']
+      : ['Rank', 'Product', '#Likes', '#This week', 'Liked in sizes', '#Sold 30 days', '#In stock', 'Action'],
+    rows.map((p, i) => {
+      const pct = Math.max(8, Math.round((Number(p.likes || 0) / maxLikes) * 100));
+      const likesCell = `<td class="num"><div class="like-cell"><span class="like-pill">♥ ${p.likes}</span><span class="like-bar"><i style="width:${pct}%"></i></span></div></td>`;
+      const sizesCell = `<td>${Object.entries(p.wanted || {}).map(([s, n]) => `<span class="chip ${p.stock[s] ? '' : 'red'}">${s} × ${n}</span>`).join('') || '—'}</td>`;
+      const statusHtml = p.missing.length
+        ? `<span class="chip red">Restock ${p.missing.join(', ')}</span>`
+        : p.units <= lowStock * 2
+          ? '<span class="chip low">Running low</span>'
+          : p.sold30 === 0
+            ? '<span class="chip">Liked, not bought</span>'
+            : '<span class="chip">OK</span>';
+      return compact
+        ? `<tr>
+            <td><span class="rank-badge ${i < 3 ? 'top' : ''}">#${i + 1}</span></td>
+            <td>${thumb(p)}</td>
+            ${likesCell}
+            ${sizesCell}
+            <td class="num"><b>${p.units}</b></td>
+            <td>${statusHtml}</td>
+          </tr>`
+        : `<tr>
+            <td><span class="rank-badge ${i < 3 ? 'top' : ''}">#${i + 1}</span></td>
+            <td>${thumb(p)}</td>
+            ${likesCell}
+            <td class="num">${p.likesWeek || 0}</td>
+            ${sizesCell}
+            <td class="num">${p.sold30 || 0}</td>
+            <td class="num"><b>${p.units}</b></td>
+            <td>${statusHtml}</td>
+          </tr>`;
+    }),
+    'No likes yet. When a customer taps the heart on the store, it appears here ranked by count.'
+  );
+  return `<section class="inventory-panel" id="${compact ? 'overviewDemand' : 'demandPanel'}">${head}${body}</section>`;
+}
+
 const VIEWS = {
   overview: {
     title: 'Inventory Overview',
@@ -465,6 +518,7 @@ const VIEWS = {
     icon: 'home',
     label: 'Dashboard',
     admin: true,
+    live: true,
     async render() {
       const [r, waiting, prodRes] = await Promise.all([getReport(), api('admin/unmatched'), api('products')]);
       cachedProducts = prodRes.products || [];
@@ -503,6 +557,7 @@ const VIEWS = {
             ${renderTrendChart(r.daily, m.totalUnits)}
           </div>
         </div>
+        <div id="overviewDemandWrap">${renderDemandBlock(r.demand, { limit: 5, compact: true })}</div>
         <div id="overviewProducts">${renderProductsBlock(cachedProducts)}</div>
         <div class="stats compact-stats">
           ${card('Sales today', rs(r.today.sales), `${r.today.bills} bills · ${r.today.units} pieces`)}
@@ -519,12 +574,24 @@ const VIEWS = {
           await show('overview');
         });
       };
+      const bindDemandLink = () => {
+        if ($('viewAllDemand')) $('viewAllDemand').onclick = () => show('demand');
+      };
       const rerender = () => {
         $('overviewProducts').innerHTML = renderProductsBlock(cachedProducts);
         bindProductsBlock(cachedProducts, rerender);
       };
       bindRange();
+      bindDemandLink();
       bindProductsBlock(cachedProducts, rerender);
+    },
+    async refreshLive() {
+      const r = await getReport();
+      const wrap = $('overviewDemandWrap');
+      if (wrap && view === 'overview') {
+        wrap.innerHTML = renderDemandBlock(r.demand, { limit: 5, compact: true });
+        if ($('viewAllDemand')) $('viewAllDemand').onclick = () => show('demand');
+      }
     },
   },
 
@@ -660,20 +727,15 @@ const VIEWS = {
 
   demand: {
     title: 'Most Demanded',
-    subtitle: 'Ranked by customer likes and requested sizes.',
+    subtitle: 'Ranked by customer likes (highest count first) and requested sizes.',
     icon: 'heart',
-    label: 'Customers',
+    label: 'Most Demanded',
     admin: true,
+    live: true,
     dates: true,
     async render() {
       const r = await getReport();
-      return panel('Ranked by customer likes', table(
-        ['#', 'Product', '#Likes', '#This week', 'Liked in sizes', '#Sold 30 days', '#In stock', 'Action'],
-        r.demand.map((p, i) => `<tr><td>${i + 1}</td><td>${thumb(p)}</td><td class="num">♥ ${p.likes}</td><td class="num">${p.likesWeek}</td>
-          <td>${Object.entries(p.wanted).map(([s, n]) => `<span class="chip ${p.stock[s] ? '' : 'red'}">${s} × ${n}</span>`).join('') || '—'}</td><td class="num">${p.sold30}</td><td class="num">${p.units}</td>
-          <td>${p.missing.length ? `<span class="chip red">Restock ${p.missing.join(', ')}</span>` : p.units <= lowStock * 2 ? '<span class="chip low">Running low</span>' : p.sold30 === 0 ? '<span class="chip">Liked, not bought</span>' : '<span class="chip">OK</span>'}</td></tr>`),
-        'When a customer taps the heart on the store, it appears here.'
-      ));
+      return renderDemandBlock(r.demand, { limit: 100, compact: false });
     },
   },
 
@@ -973,6 +1035,18 @@ async function show(name) {
     if (view !== name) return;
     $('view').innerHTML = html;
     v.bind?.();
+    if (v.live) {
+      timer = setInterval(async () => {
+        if (document.hidden || document.activeElement?.tagName === 'INPUT') return;
+        try {
+          if (v.refreshLive) await v.refreshLive();
+          else {
+            const next = await v.render();
+            if (view === name) { $('view').innerHTML = next; v.bind?.(); }
+          }
+        } catch {}
+      }, 10000);
+    }
   } catch (err) {
     if (view !== name) return;
     $('view').innerHTML = `<section class="inventory-panel"><div class="empty"><p class="danger" style="margin:0 0 12px">${esc(err.message || 'Could not load this section.')}</p><button type="button" class="secondary-btn" id="retryViewBtn">Retry</button></div></section>`;
