@@ -702,3 +702,14 @@ pre { background: var(--surface-soft); border: 1px solid var(--border); border-r
   .stock-inputs { grid-template-columns: repeat(3, 1fr); }
   .toolbar-controls input[type="search"] { width: 100%; }
 }
+
+/* Keep Edit / Delete actions always reachable on narrower screens */
+.sticky-actions {
+  position: sticky;
+  right: 0;
+  background: var(--surface);
+  box-shadow: -8px 0 12px -8px rgba(31, 29, 26, 0.12);
+}
+tbody tr:hover td.sticky-actions { background: #FCFBFA; }
+.form-actions.modal-footer { justify-content: space-between; align-items: center; }
+.modal-del-btn { height: 40px; padding: 0 14px; font-size: 13px; }

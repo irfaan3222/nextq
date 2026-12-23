@@ -254,6 +254,7 @@ function renderProductsBlock(products, opts = {}) {
       <div class="bulk-actions">
         <button type="button" class="mini-btn" id="bulkShow">Show on store</button>
         <button type="button" class="mini-btn" id="bulkHide">Hide from store</button>
+        ${me.role === 'admin' ? '<button type="button" class="mini-btn danger" id="bulkDelete">Delete selected</button>' : ''}
         <button type="button" class="mini-btn" id="bulkClear">Clear</button>
       </div>
     </div>` : '';
@@ -270,7 +271,7 @@ function renderProductsBlock(products, opts = {}) {
             <div style="display:flex;flex-wrap:wrap;gap:4px">${QUICK_SIZES.map((s) => `<span class="chip ${p.stock[s] === 0 ? 'red' : p.stock[s] <= lowStock ? 'low' : ''}">${s} ${p.stock[s]}</span>`).join('')}</div>
             <div class="row-actions" style="margin-top:auto;justify-content:space-between;padding-top:6px">
               <small style="color:var(--muted)">Total: ${total}</small>
-              <span><button class="mini-btn" data-edit="${p.id}">Edit</button></span>
+              <span class="row-actions"><button class="mini-btn" data-edit="${p.id}">Edit</button>${me.role === 'admin' ? `<button class="mini-btn danger" data-del="${p.id}">Delete</button>` : ''}</span>
             </div>
           </article>`;
         }).join('')}</div>`
@@ -282,7 +283,7 @@ function renderProductsBlock(products, opts = {}) {
             <th>Price</th>
             <th>Size-wise quick stock</th>
             <th class="num">Total</th>
-            <th class="num">Actions</th>
+            <th class="num sticky-actions">Actions</th>
           </tr></thead>
           <tbody>
             ${pageItems.map((p) => {
@@ -305,7 +306,7 @@ function renderProductsBlock(products, opts = {}) {
                   }).join('')}
                 </div></td>
                 <td class="num"><b>${total}</b></td>
-                <td class="num"><div class="row-actions">
+                <td class="num sticky-actions"><div class="row-actions">
                   <button class="mini-btn" data-edit="${p.id}">Edit</button>
                   ${me.role === 'admin' ? `<button class="mini-btn danger" data-del="${p.id}">Delete</button>` : ''}
                 </div></td>
@@ -397,6 +398,18 @@ function bindProductsBlock(products, rerender) {
     for (const id of pState.selected) await api(`products/${id}`, 'PATCH', { active: true });
     pState.selected.clear(); toast('Selected products shown'); await show(view);
   });
+  if ($('bulkDelete')) $('bulkDelete').onclick = safe(async () => {
+    const count = pState.selected.size;
+    if (!confirm(`Delete ${count} selected product(s)? Products with sales history are hidden instead.`)) return;
+    let deleted = 0, hidden = 0;
+    for (const id of [...pState.selected]) {
+      const r = await api(`products/${id}`, 'DELETE');
+      if (r.hidden) hidden++; else deleted++;
+    }
+    pState.selected.clear();
+    toast(hidden ? `${deleted} deleted, ${hidden} hidden (has history)` : `${deleted} product(s) deleted`);
+    await show(view);
+  });
 
   root.querySelectorAll('[data-step]').forEach((b) => {
     b.onclick = safe(async () => {
@@ -420,8 +433,10 @@ function bindProductsBlock(products, rerender) {
   });
   root.querySelectorAll('[data-del]').forEach((b) => {
     b.onclick = safe(async () => {
+      const id = Number(b.dataset.del);
       if (!confirm('Delete this product? Products with sales history are hidden instead.')) return;
-      const r = await api(`products/${b.dataset.del}`, 'DELETE');
+      const r = await api(`products/${id}`, 'DELETE');
+      pState.selected.delete(id);
       toast(r.hidden ? 'Hidden from the store (it has history)' : 'Deleted');
       await show(view);
     });
@@ -878,8 +893,22 @@ function editor(p) {
     <div class="row">${field('Description', `<input id="fDesc" value="${esc(p?.description)}">`, 'grow')}</div>
     <div class="row">${field('Photo', '<input id="fFile" type="file" accept="image/*">', 'grow')}${p?.image ? `<img class="thumb" src="${esc(p.image)}" alt="">` : ''}</div>
     <h3>Pieces in stock</h3><div class="stock-inputs">${SIZES.map((s) => `<label>${s}<input id="q${s}" type="number" min="0" value="${p?.stock[s] ?? 0}"></label>`).join('')}</div>
-    <div class="form-actions"><button type="button" class="secondary-btn" id="fCancel">Cancel</button><button class="primary-btn" id="fSave">Save product</button></div>`);
+    <div class="form-actions modal-footer">
+      ${p && me.role === 'admin' ? '<button type="button" class="mini-btn danger modal-del-btn" id="fDelete">Delete product</button>' : '<span></span>'}
+      <div class="row-actions"><button type="button" class="secondary-btn" id="fCancel">Cancel</button><button class="primary-btn" id="fSave">Save product</button></div>
+    </div>`);
   $('fCancel').onclick = closeModal;
+  if ($('fDelete')) $('fDelete').onclick = safe(async () => {
+    if (!confirm(`Delete "${p.name}"? Products with sales history are hidden instead.`)) return;
+    $('fDelete').disabled = true;
+    try {
+      const r = await api(`products/${p.id}`, 'DELETE');
+      pState.selected.delete(p.id);
+      closeModal();
+      toast(r.hidden ? 'Hidden from the store (it has history)' : 'Product deleted');
+      await show(view === 'overview' ? 'overview' : 'products');
+    } finally { if ($('fDelete')) $('fDelete').disabled = false; }
+  });
   $('fSave').onclick = safe(async () => {
     $('fSave').disabled = true;
     try {
