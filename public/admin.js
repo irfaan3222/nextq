@@ -74,6 +74,11 @@ const bars = (items, fmt) => {
 const thumb = (p) => `<span class="product-cell"><img class="thumb" src="${esc(p.image)}" alt=""><span><b>${esc(p.name)}</b><small>${p.sku ? 'SKU: ' + esc(p.sku) : ''}</small></span></span>`;
 const productOptions = (list) => list.map((p) => `<option value="${p.id}">${esc(p.name)} (${esc(p.sku)})</option>`).join('');
 const sizeOptions = (sel = 'L') => SIZES.map((s) => `<option${s === sel ? ' selected' : ''}>${s}</option>`).join('');
+const getReport = () => api(`admin/report?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`);
+function dateBar(reload) {
+  $('viewActions').innerHTML = `<label class="date-label">From <input class="date-input" type="date" id="from" value="${esc(range.from)}"></label><label class="date-label">To <input class="date-input" type="date" id="to" value="${esc(range.to)}"></label>`;
+  for (const k of ['from', 'to']) $(k).onchange = () => { range[k] = $(k).value || range[k]; reload(); };
+}
 
 function openModal(html) { $('modalBody').innerHTML = html; $('modal').classList.remove('hidden'); }
 function closeModal() { $('modal').classList.add('hidden'); $('modalBody').innerHTML = ''; }
@@ -202,7 +207,7 @@ function renderTrendChart(daily, totalUnits) {
 
   return `
     <div class="trend-box">
-      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
         <defs>
           <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="#8A735B" stop-opacity="0.22" />
@@ -362,7 +367,14 @@ function bindProductsBlock(products, rerender) {
   if (!root) return;
 
   const sInput = $('pSearch');
-  if (sInput) sInput.oninput = () => { pState.search = sInput.value; pState.page = 1; rerender(); };
+  if (sInput) sInput.oninput = () => {
+    const pos = sInput.selectionStart ?? sInput.value.length;
+    pState.search = sInput.value;
+    pState.page = 1;
+    rerender();
+    const nextInput = $('pSearch');
+    if (nextInput) { nextInput.focus(); nextInput.setSelectionRange(pos, pos); }
+  };
   if ($('pCat')) $('pCat').onchange = () => { pState.category = $('pCat').value; pState.page = 1; rerender(); };
   if ($('pStatus')) $('pStatus').onchange = () => { pState.status = $('pStatus').value; pState.page = 1; rerender(); };
   if ($('modeList')) $('modeList').onclick = () => { pState.mode = 'list'; rerender(); };
@@ -652,6 +664,7 @@ const VIEWS = {
     icon: 'heart',
     label: 'Customers',
     admin: true,
+    dates: true,
     async render() {
       const r = await getReport();
       return panel('Ranked by customer likes', table(
@@ -670,6 +683,7 @@ const VIEWS = {
     icon: 'file',
     label: 'Reports',
     admin: true,
+    dates: true,
     async render() {
       const r = await getReport();
       const sizeData = SIZES.map((s) => ({ label: s, value: r.sizesSold.find((x) => x.size === s)?.units || 0 }));
@@ -737,6 +751,7 @@ const VIEWS = {
     icon: 'chart',
     label: 'Profit & Loss',
     admin: true,
+    dates: true,
     async render() {
       const r = await getReport(), t = r.totals;
       VIEWS.money.data = r;
@@ -772,7 +787,10 @@ const VIEWS = {
       const origin = location.origin;
       return `${panel('1. API key', `<p class="note">${cfg.has_api_key ? 'A key exists. Creating a new one stops the old one working.' : 'No key yet. Create one to connect your billing software.'}</p><button class="primary-btn" id="newKey">Create new API key</button><pre id="keyOut" class="hidden" style="margin-top:12px"></pre>`)}
       ${panel('2. Items waiting to be matched', table(['Code', 'From', '#Pieces', 'Product', 'Size', ''], waiting.map((w, i) => `<tr><td><b>${esc(w.code)}</b></td><td>${esc(w.source)}</td><td class="num">${w.qty}</td><td><select class="cell-input" id="mp${i}">${productOptions(products)}</select></td><td><select class="cell-input" id="ms${i}">${sizeOptions()}</select></td><td class="num"><button class="mini-btn" data-match="${i}">Match</button></td></tr>`), 'Everything is matched.'))}
-      ${panel('TallyPrime / Zoho / CSV', `<p class="note">Zoho webhook: <code>${esc(origin)}/api/integrations/zoho</code> (header <b>X-API-Key</b>)</p><input type="file" id="csv" accept=".csv,text/csv">`)}`;
+      ${panel('TallyPrime / Zoho / CSV', `<p class="note">Zoho webhook: <code>${esc(origin)}/api/integrations/zoho</code> (header <b>X-API-Key</b>)</p>
+        <div class="row">${field('Zoho webhook secret (optional)', `<input id="zSecret" placeholder="${cfg.has_zoho_secret ? 'saved — type to replace' : '12–50 letters and numbers'}">`, 'grow')}<button class="secondary-btn" id="zSave">Save secret</button></div>
+        <p class="note">TallyPrime connector (run from the <b>integrations</b> folder):</p><pre>set UT_URL=${esc(origin)}\nset UT_API_KEY=your-key\npython tally_sync.py --from ${dayIST()}</pre>
+        <p class="note">CSV import columns: <b>invoice_no, date, sku, qty, price</b></p><input type="file" id="csv" accept=".csv,text/csv">`)}`;
     },
     bind() {
       const { waiting } = VIEWS.sync.data;
@@ -780,6 +798,7 @@ const VIEWS = {
         const { key } = await api('admin/api-key', 'POST', {});
         $('keyOut').textContent = `${key}\n\nCopy it now. It is shown only once.`; $('keyOut').classList.remove('hidden');
       });
+      if ($('zSave')) $('zSave').onclick = safe(async () => { await api('admin/settings', 'PATCH', { zoho_secret: $('zSecret').value }); toast('Zoho secret saved'); await show('sync'); });
       $('view').querySelectorAll('[data-match]').forEach((b) => { b.onclick = safe(async () => {
         const i = Number(b.dataset.match);
         const r = await api('admin/unmatched', 'POST', { code: waiting[i].code, productId: Number($(`mp${i}`).value), size: $(`ms${i}`).value });
@@ -821,7 +840,7 @@ const VIEWS = {
     },
     bind() {
       $('uAdd').onclick = safe(async () => { await api('admin/users', 'POST', { name: $('uName').value, username: $('uUser').value, password: $('uPass').value, role: $('uRole').value }); toast('Account added'); await show('settings'); });
-      $('cfgSave').onclick = safe(async () => { await api('admin/settings', 'PATCH', { gst_registered: $('gst').value === '1', low_stock: $('low').value, max_discount: $('disc').value, dead_days: $('dead').value }); lowStock = Number($('low').value); toast('Saved'); });
+      $('cfgSave').onclick = safe(async () => { await api('admin/settings', 'PATCH', { gst_registered: $('gst').value === '1', low_stock: $('low').value, max_discount: $('disc').value, dead_days: $('dead').value }); lowStock = Number($('low').value); updateBadges(cachedProducts); toast('Saved'); });
       $('view').querySelectorAll('[data-toggle]').forEach((b) => { b.onclick = safe(async () => { await api(`admin/users/${b.dataset.toggle}`, 'PATCH', { active: b.dataset.on !== '1' }); await show('settings'); }); });
       $('view').querySelectorAll('[data-reset]').forEach((b) => { b.onclick = () => {
         openModal(`<h2>Reset password</h2>${field('New password (8+ characters)', '<input id="newPass" type="password" autocomplete="new-password">')}<div class="form-actions"><button class="primary-btn" id="newPassSave">Save</button></div>`);
@@ -945,12 +964,21 @@ async function show(name) {
     $('pageGreeting').textContent = h < 12 ? 'Good morning,' : h < 17 ? 'Good afternoon,' : 'Good evening,';
   }
   $('viewActions').innerHTML = '';
+  if (v.dates) dateBar(safe(() => show(name)));
 
   document.querySelectorAll('.side-nav .side-link').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
-  const html = await v.render();
-  if (view !== name) return;
-  $('view').innerHTML = html;
-  v.bind?.();
+  $('view').innerHTML = '<section class="inventory-panel"><div class="empty">Loading…</div></section>';
+  try {
+    const html = await v.render();
+    if (view !== name) return;
+    $('view').innerHTML = html;
+    v.bind?.();
+  } catch (err) {
+    if (view !== name) return;
+    $('view').innerHTML = `<section class="inventory-panel"><div class="empty"><p class="danger" style="margin:0 0 12px">${esc(err.message || 'Could not load this section.')}</p><button type="button" class="secondary-btn" id="retryViewBtn">Retry</button></div></section>`;
+    if ($('retryViewBtn')) $('retryViewBtn').onclick = () => show(name);
+    toast(err.message || 'Failed to load section.');
+  }
 }
 
 function showLogin() {
@@ -961,7 +989,9 @@ function showLogin() {
 }
 
 async function start() {
-  const data = await api('auth/me');
+  let data;
+  try { data = await api('auth/me'); }
+  catch { showLogin(); return; }
   me = data.user; maxDiscount = data.maxDiscount; lowStock = data.lowStock;
   $('loginForm').classList.add('hidden');
   $('app').classList.remove('hidden');
